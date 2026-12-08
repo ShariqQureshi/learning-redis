@@ -1,0 +1,37 @@
+# Local lab only. Ports are bound to 127.0.0.1 so nothing is exposed to your network.
+# Usage: cp .env.example .env  (set REDIS_PASSWORD)  ->  docker compose up -d
+services:
+  redis:
+    image: redis:7.4-alpine
+    container_name: learning-redis
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      --appendonly yes
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --rename-command FLUSHALL ""
+      --rename-command CONFIG ""
+      --rename-command DEBUG ""
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    restart: unless-stopped
+
+  redisinsight:
+    image: redis/redisinsight:latest
+    profiles: ["ui"]   # docker compose --profile ui up -d
+    ports:
+      - "127.0.0.1:5540:5540"
+    depends_on: [redis]
+
+volumes:
+  redis-data:
